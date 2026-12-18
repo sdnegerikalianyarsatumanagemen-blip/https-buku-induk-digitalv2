@@ -1,0 +1,19 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function activeUser() {
+      return request.auth != null &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.active == true;
+    }
+    function manager() {
+      return activeUser() &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role
+          in ["admin", "operator"];
+    }
+    match /students/{studentId}/{fileName} {
+      allow read: if activeUser();
+      allow write: if manager() && request.resource.size < 10 * 1024 * 1024
+        && request.resource.contentType.matches('(image/.*|application/pdf)');
+    }
+  }
+}
